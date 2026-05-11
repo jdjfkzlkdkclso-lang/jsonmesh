@@ -1,0 +1,345 @@
+Licencia 
+# HADES INTEROP — Licencia Open Core
+
+**Versión 1.0 — Mayo 2026**  
+**Desarrollador:** Javier · Ocotlán, Jalisco, México
+
+---
+
+## Componentes Open Core (Este Repositorio)
+
+El código en este repositorio — incluyendo el motor de enrutamiento PUJ, autenticación base y logging — se distribuye bajo los siguientes términos:
+
+**Se permite:**
+- Usar, estudiar y evaluar el código sin costo
+- Modificar para uso interno, investigación o demostración
+- Contribuir mejoras mediante Pull Requests
+- Integrar en sistemas propios con atribución
+
+**Se requiere:**
+- Mantener este aviso de licencia en toda distribución
+- Atribuir al proyecto original en uso público o comercial
+- No remover los identificadores de sistema ("HADES INTEROP", "PUJ")
+
+**Se prohíbe:**
+- Redistribuir como producto independiente sin acuerdo comercial
+- Uso en producción gubernamental sin contrato de soporte activo
+- Presentar el software como propio sin atribución
+
+---
+
+## Módulo HADES Pro (Comercial)
+
+El módulo de ejecución avanzada (HΩ), terminal de administración, IA local integrada, y conectores para sistemas legacy específicos son componentes comerciales **no incluidos** en este repositorio.
+
+Para adquirir licencia comercial o firmar contrato de soporte:  
+→ Abrir un [Issue](../../issues) etiquetado "commercial"  
+→ O contactar directamente al desarrollador
+
+---
+
+*Este modelo de licencia permite evaluar la tecnología libremente mientras protege la inversión en el desarrollo del núcleo comercial.*
+
+
+[Arquitectura]
+# Arquitectura Técnica — HADES INTEROP
+
+## Visión General
+
+HADES INTEROP implementa el patrón **Hub-and-Spoke** para interoperabilidad: en lugar de que cada sistema conozca a todos los demás (N×N conexiones), cada uno solo conoce al hub central (N conexiones).
+
+```
+Sin HADES: N×(N-1)/2 conexiones bilaterales
+Con HADES: N conexiones al hub central
+Ejemplo: 20 dependencias = 190 conexiones vs 20 conexiones
+```
+
+---
+
+## Flujo de una Instrucción PUJ
+
+```
+Dependencia A
+     │
+     │  POST /interop
+     │  { "action": "...", "fuentes": [...] }
+     ▼
+┌─────────────────────────────────────┐
+│  1. Validación estructural          │
+│     └─ Campos requeridos            │
+│     └─ Fuentes registradas          │
+│                                     │
+│  2. Despacho                        │
+│     └─ Paralelo a cada fuente       │
+│     └─ Timeout por fuente: 5s       │
+│                                     │
+│  3. Aggregación                     │
+│     └─ Consolida resultados         │
+│     └─ Calcula tiempo total         │
+│                                     │
+│  4. Firma de integridad             │
+│     └─ Hash del payload completo    │
+└─────────────────────────────────────┘
+     │
+     │  200 OK
+     │  { "estado": "EJECUTADO", "resultados": {...}, "tiempo_ms": N }
+     ▼
+Dependencia A recibe respuesta unificada
+```
+
+---
+
+## Protocolo Universal JSON (PUJ)
+
+### Estructura de Solicitud
+
+```json
+{
+  "action": "string (requerido)",
+  "fuentes": ["array de fuentes (opcional)"],
+  "parametros": { "objeto arbitrario (opcional)" },
+  "prioridad": "NORMAL | ALTA | CRITICA (opcional)"
+}
+```
+
+### Estructura de Respuesta
+
+```json
+{
+  "meta": {
+    "sistema": "HADES INTEROP",
+    "protocolo": "PUJ",
+    "version": "1.0.0"
+  },
+  "solicitud": { "action": "...", "fuentes": [...] },
+  "estado": "EJECUTADO | ERROR | PARCIAL",
+  "resultados": {
+    "nombre_fuente": {
+      "estado": "OK | NO_DISPONIBLE | ERROR",
+      "datos": { ... }
+    }
+  },
+  "tiempo_ms": 847,
+  "integridad": "hash SHA-512 del payload",
+  "timestamp": "ISO 8601"
+}
+```
+
+### Acciones Estándar
+
+| Action | Descripción |
+|---|---|
+| `ping` | Verificar conectividad con las fuentes |
+| `consulta_ciudadano` | Consulta unificada por CURP |
+| `consulta_vehiculo` | Consulta por placa o NIV |
+| `alerta_institucional` | Enviar alerta a dependencias destino |
+| `sincronizar` | Solicitar sincronización de registros (Pro) |
+
+---
+
+## Seguridad
+
+### Autenticación (Open Core)
+- Tokens por dependencia firmados con HMAC-SHA512
+- Rotación automática cada 24h
+- Lista blanca de IPs por dependencia
+
+### Integridad de Datos
+- Cada respuesta incluye hash del payload completo
+- El receptor puede verificar que los datos no fueron alterados en tránsito
+- Logs inmutables con timestamp del servidor
+
+### Soberanía de Datos (HADES Pro)
+- Todo el tráfico permanece dentro de la red interna estatal
+- Sin telemetría externa
+- Operable en hardware local (ARM/x86)
+
+---
+
+## Rendimiento
+
+| Métrica | Valor objetivo |
+|---|---|
+| Latencia gateway (sin fuentes) | < 2ms |
+| Latencia con 3 fuentes paralelas | < 500ms |
+| Latencia máxima garantizada | < 2,000ms |
+| Solicitudes concurrentes | 500+ (hardware estándar) |
+| Disponibilidad objetivo | 99.5% |
+
+---
+
+## Despliegue
+
+### Mínimo (Demo)
+- Node.js 18+
+- RAM: 512MB
+- CPU: cualquier x86_64 o ARM64
+
+### Producción recomendada
+- 2 instancias con balanceador de carga
+- RAM: 4GB por instancia
+- Operable en Android/Termux para pilotos de bajo costo
+
+---
+
+*Ver [`protocolo-puj.md`](protocolo-puj.md) para la especificación completa.*
+[README.md]
+# HADES INTEROP — Plataforma de Interoperabilidad Gubernamental
+
+> **Protocolo Universal JSON (PUJ)** — Interoperabilidad de sistemas sin dependencia de nube extranjera.
+
+[![License: HADES Open Core](https://img.shields.io/badge/License-HADES%20Open%20Core-blue.svg)](LICENSE.md)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green.svg)](https://nodejs.org)
+[![Status](https://img.shields.io/badge/Status-Demo%20Disponible-brightgreen.svg)](#contacto)
+
+---
+
+## ¿Qué es HADES INTEROP?
+
+HADES INTEROP es un **hub de comunicación JSON** que permite a sistemas gubernamentales heterogéneos intercambiar datos en tiempo real, sin reemplazar infraestructura existente, sin licencias anuales y sin enviar datos a servidores extranjeros.
+
+Una sola instrucción. Una respuesta unificada.
+
+```json
+// SOLICITUD → una instrucción JSON
+{
+  "action": "consulta_ciudadano",
+  "curp": "MAPJ900101...",
+  "fuentes": ["registro_civil", "repuve", "hacienda"]
+}
+
+// RESPUESTA ← menos de 2 segundos
+{
+  "status": "VERIFICADO",
+  "identidad": { "nombre": "...", "vigente": true },
+  "vehiculos": [...],
+  "adeudos": "ninguno",
+  "tiempo_ms": 847
+}
+```
+
+---
+
+## El problema que resuelve
+
+El Gobierno de Jalisco opera **20+ dependencias** con sistemas que no se comunican entre sí:
+
+| Consecuencia | Impacto estimado |
+|---|---|
+| Duplicidad de captura por ciudadano | 4+ registros independientes |
+| Tiempo de respuesta interinstitucional | hasta 72 horas |
+| Pérdida de productividad anual | ~$45M MXN |
+| Dependencia de nube extranjera | 100% de soluciones actuales |
+
+---
+
+## Arquitectura (Open Core)
+
+```
+┌─────────────────────────────────────────────────┐
+│              HADES INTEROP HUB                  │
+│                                                 │
+│  ┌──────────┐    ┌──────────┐    ┌──────────┐  │
+│  │ Router   │    │  Auth    │    │  Logger  │  │
+│  │  PUJ     │◄──►│ SHA-512  │◄──►│ BLAKE3   │  │
+│  │ [OPEN]   │    │  [OPEN]  │    │  [OPEN]  │  │
+│  └──────────┘    └──────────┘    └──────────┘  │
+│                       │                         │
+│  ┌────────────────────▼──────────────────────┐  │
+│  │         Módulo de Ejecución HΩ            │  │
+│  │    IA local · Admin Terminal · Hardware   │  │
+│  │              [HADES Pro]                  │  │
+│  └───────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────┘
+         │           │           │
+   Seg. Pública  Reg. Civil  Hacienda  ...
+```
+
+**Open Core:** El motor de enrutamiento JSON, autenticación base y logging son código abierto.  
+**HADES Pro:** El módulo de ejecución avanzada, IA local integrada y terminal de administración son comerciales.
+
+---
+
+## Inicio Rápido
+
+```bash
+git clone https://github.com/tu-usuario/hades-interop.git
+cd hades-interop
+npm install
+node src/gateway.js
+```
+
+El gateway arranca en `http://localhost:3000`. Probar con:
+
+```bash
+curl -X POST http://localhost:3000/interop \
+  -H "Content-Type: application/json" \
+  -d '{"action":"ping","fuentes":["test"]}'
+```
+
+---
+
+## Comparativa vs Competencia
+
+| Característica | HADES INTEROP | MuleSoft / IBM |
+|---|---|---|
+| Soberanía de datos | ✅ 100% local | ❌ Nube extranjera |
+| Licencias perpetuas | ✅ Sin licencias | ❌ $2M+ MXN/año |
+| Tiempo de integración | ✅ Horas | ❌ Meses |
+| Desarrollado en Jalisco | ✅ Sí | ❌ Extranjero |
+| IA local (sin internet) | ✅ Incluida | ❌ No disponible |
+| **Costo inicial** | **~$2.3M MXN** | **$8M–$15M MXN** |
+
+---
+
+## Casos de Uso
+
+- **Verificación ciudadana unificada** — Seguridad Pública consulta Registro Civil + REPUVE + Hacienda en una solicitud
+- **Deduplicación de registros** — Detecta y consolida ciudadanos duplicados entre dependencias
+- **Alertas interinstitucionales** — Eventos en una dependencia notifican automáticamente a otras
+- **Reportes consolidados** — Generación de informes cruzando múltiples fuentes en tiempo real
+
+---
+
+## Modelo de Licenciamiento
+
+| Componente | Licencia | Uso |
+|---|---|---|
+| Motor PUJ (routing, auth, logging) | Open Core (este repo) | Libre para evaluación y desarrollo |
+| Módulo HΩ Pro | Comercial | Producción gubernamental — contactar |
+| Soporte y SLA | Contrato | Disponible para instituciones |
+
+---
+
+## Roadmap
+
+- [x] Motor de enrutamiento PUJ v1.0
+- [x] Autenticación SHA-512
+- [x] Verificación de integridad BLAKE3
+- [ ] Adaptadores para sistemas COBOL/legacy
+- [ ] Dashboard de monitoreo en tiempo real
+- [ ] Módulo de sincronización bidireccional
+- [ ] Federación multi-estado
+
+---
+
+## Documentación
+
+- [`docs/arquitectura.md`](docs/arquitectura.md) — Diseño técnico del sistema
+- [`docs/protocolo-puj.md`](docs/protocolo-puj.md) — Especificación del Protocolo Universal JSON
+- [`docs/integracion.md`](docs/integracion.md) — Guía de integración para dependencias
+- [`examples/`](examples/) — Casos de uso con código funcional
+
+---
+
+## Contacto
+
+**Desarrollador:** Javier · Ocotlán, Jalisco  
+**Propuesta activa:** Secretaría de Innovación, Ciencia y Tecnología de Jalisco (SICyT)  
+**Demo disponible** en 48 horas bajo solicitud formal.
+
+Para contratos gubernamentales, patrocinios o soporte técnico — abrir un [Issue](../../issues) o contactar directamente.
+
+---
+
+*HADES INTEROP — Tecnología Jaliscience para Jalisco · Mayo 2026*
